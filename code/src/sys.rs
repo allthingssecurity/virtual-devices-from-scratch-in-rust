@@ -23,6 +23,8 @@ unsafe extern "C" {
     /// unlinkat(folder fd, path, flags): remove a name (a file, or with
     /// AT_REMOVEDIR an empty folder).
     pub fn unlinkat(dirfd: i32, path: *const u8, flags: i32) -> i32;
+    /// mmap(address, length, protection, flags, fd, offset): map memory.
+    pub fn mmap(addr: *mut u8, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut u8;
 }
 
 /// A C function's answer as a Rust result: a negative number means

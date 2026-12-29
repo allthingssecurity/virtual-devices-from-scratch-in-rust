@@ -33,6 +33,9 @@ Chapter 5
 Chapter 6
   referee   a command under the referee: ~/agent yes, the rest of ~ no
   race      a path changed after the check: let it continue, or open it ourselves
+Chapter 7
+  memory    four pages, filled by khidki in the order they are touched
+  wake      a saved memory image woken up one page at a time
 END
 }
 

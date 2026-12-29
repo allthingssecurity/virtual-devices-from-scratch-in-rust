@@ -8,6 +8,7 @@
 mod dice;
 mod gate;
 mod keys;
+mod memory;
 mod net;
 mod race;
 mod referee;
@@ -25,6 +26,10 @@ const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
       --continue          let allowed calls go on as they are (the unsafe way)
       --quiet             no line for each call
   khidki race             a program that changes a path while it is being checked
+  khidki memory           four pages of memory, filled by khidki when first touched
+      --kernel            let the kernel touch a page first
+  khidki memory save FILE save a memory image of 256 pages into FILE
+  khidki memory wake FILE wake that image up, one page at a time
 ";
 
 /// Print a message and stop khidki.
@@ -57,6 +62,11 @@ fn main() {
         "gate" => gate::gate(arg(2)),
         "referee" => referee::run(&command(&args), has(&args, "--continue"), has(&args, "--quiet")),
         "race" => race::race(),
+        "memory" => match arg(2) {
+            "save" => memory::save(arg(3)),
+            "wake" => memory::wake(arg(3)),
+            _ => memory::four_pages(has(&args, "--kernel")),
+        },
         _ => fail(USAGE.trim_end()),
     };
     if let Err(e) = result {
