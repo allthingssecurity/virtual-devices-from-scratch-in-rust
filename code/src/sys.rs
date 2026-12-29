@@ -8,6 +8,10 @@ unsafe extern "C" {
     /// ioctl(fd, request, argument): a numbered request on an open file.
     /// The number says what is asked, the argument points at the details.
     pub fn ioctl(fd: i32, request: u64, ...) -> i32;
+    /// fanotify_init(flags, flags for the files it hands us): a new fanotify group.
+    pub fn fanotify_init(flags: u32, event_f_flags: u32) -> i32;
+    /// fanotify_mark(group, flags, which events, folder fd, path): watch a path.
+    pub fn fanotify_mark(fd: i32, flags: u32, mask: u64, dirfd: i32, path: *const u8) -> i32;
 }
 
 /// A C function's answer as a Rust result: a negative number means

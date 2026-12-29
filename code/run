@@ -27,6 +27,9 @@ Chapter 3
 Chapter 4
   dice      /dev/dice: each cat is one roll, from a fixed seed
   upper     /dev/upper gives back what you wrote, in capitals
+Chapter 5
+  gate      khidki refuses every open of a .key file, even root's
+  stuck     a gatekeeper that is killed: the kernel stops waiting for it
 END
 }
 
