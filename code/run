@@ -43,6 +43,9 @@ Chapter 9
   uring     four reads with one system call (io_uring)
   ublk      the same disk through ublk: mkfs, mount, 16 MiB, mount again
   compare   16 MiB read through NBD and through ublk: requests and system calls
+Chapter 10
+  world     a stand-in agent in a small world: files, network and disk
+  greet     khidki as the interpreter of .greet files (binfmt_misc)
 END
 }
 
@@ -73,6 +76,7 @@ fi
 
 # ---- On Linux ----
 export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$PWD/lab:$PATH" # the stand-in agent, lab/agent
 export TZ=UTC LC_ALL=C.UTF-8   # the same dates and messages on every machine
 CODE=$PWD
 WORK="$HOME/.cache/khidki"     # khidki's printout goes here while a demo runs
@@ -126,6 +130,9 @@ clean_up() {
     for c in /dev/ublkc*; do
         [ -c "$c" ] && sudo -n timeout 10 "$BIN/khidki" ublk --remove "${c#/dev/ublkc}" >/dev/null 2>&1 || true
     done
+    if [ -e /proc/sys/fs/binfmt_misc/greet ]; then
+        echo -1 | sudo -n tee /proc/sys/fs/binfmt_misc/greet >/dev/null
+    fi
     return 0
 }
 

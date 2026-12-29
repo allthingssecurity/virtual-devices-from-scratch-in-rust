@@ -8,6 +8,7 @@
 mod dice;
 mod disk;
 mod gate;
+mod greet;
 mod keys;
 mod memory;
 mod nbd;
@@ -17,6 +18,7 @@ mod referee;
 mod sys;
 mod ublk;
 mod uring;
+mod world;
 
 const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
   khidki keys TEXT        a keyboard that types TEXT and Enter (needs root)
@@ -39,6 +41,8 @@ const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
   khidki uring FILE       read four pieces of FILE with one system call (io_uring)
   khidki ublk             a 64 MiB disk in memory, /dev/ublkb0 (needs root)
       --remove N          take away disk N left behind by a khidki that crashed
+  khidki world COMMAND    run COMMAND in a small world: referee, its own network (needs root)
+  khidki FILE.greet       run a .greet file (khidki as its interpreter)
 ";
 
 /// Print a message and stop khidki.
@@ -80,6 +84,8 @@ fn main() {
         "uring" => uring::four_reads(arg(2)),
         "ublk" if arg(2) == "--remove" => ublk::remove(arg(3)),
         "ublk" => ublk::serve(),
+        "world" => world::world(&command(&args)),
+        file if file.ends_with(".greet") => greet::greet(file, &args[2..]),
         _ => fail(USAGE.trim_end()),
     };
     if let Err(e) = result {

@@ -36,6 +36,15 @@ unsafe extern "C" {
     pub fn sigaddset(set: *mut SigSet, signal: i32) -> i32;
     pub fn pthread_sigmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32;
     pub fn sigwait(set: *const SigSet, signal: *mut i32) -> i32;
+    /// unshare(what): give this process its own copy of a namespace.
+    pub fn unshare(flags: i32) -> i32;
+    /// mount(source, target, type, flags, data): fit a filesystem at a folder.
+    pub fn mount(source: *const u8, target: *const u8, kind: *const u8, flags: u64, data: *const u8) -> i32;
+    /// The user and groups this process acts as.
+    pub fn geteuid() -> u32;
+    pub fn setgroups(size: usize, list: *const u32) -> i32;
+    pub fn setresgid(real: u32, effective: u32, saved: u32) -> i32;
+    pub fn setresuid(real: u32, effective: u32, saved: u32) -> i32;
 }
 
 /// glibc's sigset_t: 1024 bits, one for each possible signal.
