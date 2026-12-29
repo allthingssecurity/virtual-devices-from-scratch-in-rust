@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# ./run               list the demos so far
+# ./run NAME          run one demo: a few commands, each shown as `$ command`
+#                     with what it printed, and khidki's lines where it matters
+# ./run setup         install what the lab needs (packages and Rust)
+#
+# On Linux everything runs here. On a Mac, ./run passes the command to the
+# Linux virtual machine called khidki (see "Before you start").
+set -e
+cd "$(dirname "$0")"
+
+# The demos so far, chapter by chapter: a name, and what it shows.
+demos() {
+    cat <<'END'
+Chapter 1
+  devices   device files and their two numbers; /dev/null and /dev/zero
+  calls     the system calls of one cat, and the ioctl behind stty size
+END
+}
+
+if [ $# -eq 0 ]; then
+    echo "The demos so far. Start one with: ./run NAME"
+    demos
+    exit 0
+fi
+
+# ---- On a Mac: pass everything to the Linux virtual machine ----
+if [ "$(uname -s)" != Linux ]; then
+    if ! command -v limactl >/dev/null; then
+        echo "The lab needs Linux. On a Mac, install Lima first: brew install lima"
+        exit 1
+    fi
+    status=$(limactl list --format '{{.Status}}' khidki 2>/dev/null || true)
+    if [ -z "$status" ]; then
+        echo "There is no lab virtual machine called khidki yet. Make it with:"
+        echo "  limactl start --name khidki --cpus 4 --memory 4 --containerd none --tty=false template:ubuntu-26.04"
+        exit 1
+    elif [ "$status" != Running ]; then
+        echo "The lab virtual machine khidki is not running. Start it with:"
+        echo "  limactl start khidki"
+        exit 1
+    fi
+    exec limactl shell --workdir "$PWD" khidki ./run "$@"
+fi
+
+# ---- On Linux ----
+export PATH="$HOME/.cargo/bin:$PATH"
+export TZ=UTC LC_ALL=C.UTF-8   # the same dates and messages on every machine
+CODE=$PWD
+WORK="$HOME/.cache/khidki"     # khidki's printout goes here while a demo runs
+mkdir -p "$WORK"
+
+if [ "$1" = setup ]; then
+    exec bash lab/setup.sh
+fi
+
+demo=$1
+if ! demos | grep -q "^  $demo "; then
+    echo "There is no demo called '$demo'. These are the demos:"
+    demos
+    exit 1
+fi
+
+# ---- What the demos use ----
+# sudo keeps this PATH, so that `sudo khidki` finds khidki too.
+LOG="$WORK/log"   # khidki's printout
+SEEN=0            # how many bytes of it are already shown
+STARTED=()        # khidki programs running in the background: "pid sudo"
+
+# Show text with the home folder written as ~, the code folder as
+# ~/khidki, and numbers that change on every run (event files, ping's
+# times) left out.
+tidy() {
+    sed -E -e "s|${CARGO_TARGET_DIR:-/nonexistent}|~/khidki/target|g" -e "s|$CODE|~/khidki|g" \
+        -e "s|$HOME|~|g" -e 's/^bash: line [0-9]*: /bash: /' \
+        -e 's/event[0-9]+/eventN/g' -e 's/time=[0-9.]+ ms/time=… ms/' -e 's/, time [0-9]+ms$//' -e '/^rtt min/d'
+}
+
+# Print what khidki has printed since last time, once it has finished:
+# when its printout has not grown for a moment.
+news() {
+    [ -f "$LOG" ] || return 0
+    local size=-1 now
+    while now=$(stat -c %s "$LOG"); [ "$now" != "$size" ]; do
+        size=$now
+        sleep 0.1
+    done
+    tail -c +$((SEEN + 1)) "$LOG" | tidy
+    SEEN=$size
+}
+
+# Run one command the way you would type it, and show it and what it prints.
+show() {
+    echo "\$ $*" | tidy
+    local t0=$EPOCHREALTIME
+    bash -c "$*" 2>&1 | tidy || true
+    news
+}
+
+# Like show, but nothing is shown: neither the command, nor what it
+# prints, nor khidki's lines about it (for setting things up).
+quietly() {
+    bash -c "$*" >/dev/null 2>&1 || true
+    news >/dev/null
+}
+
+# Print a line of explanation into the output.
+say() {
+    echo "# $*"
+}
+
+: > "$LOG"
+cd "$HOME"
+source "$CODE/demos/$demo.sh"
