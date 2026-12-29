@@ -39,6 +39,10 @@ Chapter 7
 Chapter 8
   nbd       a disk in khidki's memory: mkfs, mount, a file, every request counted
   cow       a copy-on-write disk over a read-only image
+Chapter 9
+  uring     four reads with one system call (io_uring)
+  ublk      the same disk through ublk: mkfs, mount, 16 MiB, mount again
+  compare   16 MiB read through NBD and through ublk: requests and system calls
 END
 }
 
@@ -119,6 +123,9 @@ clean_up() {
     if [ -e /sys/block/nbd0/pid ]; then
         sudo -n timeout 10 nbd-client -d /dev/nbd0 >/dev/null 2>&1 || true
     fi
+    for c in /dev/ublkc*; do
+        [ -c "$c" ] && sudo -n timeout 10 "$BIN/khidki" ublk --remove "${c#/dev/ublkc}" >/dev/null 2>&1 || true
+    done
     return 0
 }
 
@@ -244,6 +251,17 @@ wait_for() {
         sleep 0.05
     done
     news
+}
+
+# Wait until the block device $1 is there (udev makes it; at most 5 s).
+disk_ready() {
+    udevadm settle
+    for _ in $(seq 50); do
+        [ -b "$1" ] && return 0
+        sleep 0.1
+    done
+    echo "./run: there is no disk $1; stopping"
+    return 1
 }
 
 # Wait until khidki started last has stopped by itself (at most 10 s).

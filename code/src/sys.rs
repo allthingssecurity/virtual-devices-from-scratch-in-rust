@@ -28,7 +28,19 @@ unsafe extern "C" {
     /// recv(socket, buffer, length, flags): read from a network connection.
     /// With MSG_WAITALL it waits until the whole length has come.
     pub fn recv(fd: i32, buf: *mut u8, len: usize, flags: i32) -> i64;
+    /// munmap(address, length): give a mapping back.
+    pub fn munmap(addr: *mut u8, len: usize) -> i32;
+    /// The signal functions: make an empty set, add a signal, block the set
+    /// in this thread (and the threads it starts), wait for one of them.
+    pub fn sigemptyset(set: *mut SigSet) -> i32;
+    pub fn sigaddset(set: *mut SigSet, signal: i32) -> i32;
+    pub fn pthread_sigmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32;
+    pub fn sigwait(set: *const SigSet, signal: *mut i32) -> i32;
 }
+
+/// glibc's sigset_t: 1024 bits, one for each possible signal.
+#[repr(C)]
+pub struct SigSet(pub [u64; 16]);
 
 /// A C function's answer as a Rust result: a negative number means
 /// "failed", and errno (read by last_os_error) says why.

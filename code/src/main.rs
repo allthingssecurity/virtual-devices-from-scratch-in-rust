@@ -15,6 +15,8 @@ mod net;
 mod race;
 mod referee;
 mod sys;
+mod ublk;
+mod uring;
 
 const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
   khidki keys TEXT        a keyboard that types TEXT and Enter (needs root)
@@ -34,6 +36,9 @@ const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
   khidki memory wake FILE wake that image up, one page at a time
   khidki nbd              a 64 MiB disk in memory, served on 127.0.0.1 port 10809
       --cow IMAGE         a copy-on-write disk over the read-only file IMAGE
+  khidki uring FILE       read four pieces of FILE with one system call (io_uring)
+  khidki ublk             a 64 MiB disk in memory, /dev/ublkb0 (needs root)
+      --remove N          take away disk N left behind by a khidki that crashed
 ";
 
 /// Print a message and stop khidki.
@@ -72,6 +77,9 @@ fn main() {
             _ => memory::four_pages(has(&args, "--kernel")),
         },
         "nbd" => nbd::serve(args.iter().position(|a| a == "--cow").map(|i| arg(i + 1))),
+        "uring" => uring::four_reads(arg(2)),
+        "ublk" if arg(2) == "--remove" => ublk::remove(arg(3)),
+        "ublk" => ublk::serve(),
         _ => fail(USAGE.trim_end()),
     };
     if let Err(e) = result {
