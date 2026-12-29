@@ -21,6 +21,9 @@ Chapter 1
 Chapter 2
   keys      khidki types hello on a keyboard it made; khidki listen reads it
   evtest    evtest, a program that is not ours, reads khidki's keyboard
+Chapter 3
+  ping      a computer at 10.0.0.2 inside khidki answers ping and UDP
+  chatter   packets nobody asked khidki for: from the kernel and from other programs
 END
 }
 
@@ -91,6 +94,9 @@ clean_up() {
     sudo -n pkill -x evtest 2>/dev/null || true
     for _ in $(seq 50); do pgrep -x khidki >/dev/null || break; sleep 0.1; done
     sudo -n pkill -KILL -x khidki 2>/dev/null || true
+    if ip link show tun0 >/dev/null 2>&1; then
+        sudo -n ip tuntap del dev tun0 mode tun 2>/dev/null || true
+    fi
     return 0
 }
 
