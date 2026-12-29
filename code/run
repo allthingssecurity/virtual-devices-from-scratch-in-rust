@@ -36,6 +36,9 @@ Chapter 6
 Chapter 7
   memory    four pages, filled by khidki in the order they are touched
   wake      a saved memory image woken up one page at a time
+Chapter 8
+  nbd       a disk in khidki's memory: mkfs, mount, a file, every request counted
+  cow       a copy-on-write disk over a read-only image
 END
 }
 
@@ -109,6 +112,12 @@ clean_up() {
     sudo -n rm -f /etc/udev/rules.d/99-khidki-*.rules
     if ip link show tun0 >/dev/null 2>&1; then
         sudo -n ip tuntap del dev tun0 mode tun 2>/dev/null || true
+    fi
+    for m in "$HOME/disk" "$HOME/agent/disk"; do
+        if mounted "$m"; then sudo -n umount -l "$m" || true; fi
+    done
+    if [ -e /sys/block/nbd0/pid ]; then
+        sudo -n timeout 10 nbd-client -d /dev/nbd0 >/dev/null 2>&1 || true
     fi
     return 0
 }

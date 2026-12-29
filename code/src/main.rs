@@ -6,9 +6,11 @@
 //!
 //! Standard library only; the few C functions it needs are in sys.rs.
 mod dice;
+mod disk;
 mod gate;
 mod keys;
 mod memory;
+mod nbd;
 mod net;
 mod race;
 mod referee;
@@ -30,6 +32,8 @@ const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
       --kernel            let the kernel touch a page first
   khidki memory save FILE save a memory image of 256 pages into FILE
   khidki memory wake FILE wake that image up, one page at a time
+  khidki nbd              a 64 MiB disk in memory, served on 127.0.0.1 port 10809
+      --cow IMAGE         a copy-on-write disk over the read-only file IMAGE
 ";
 
 /// Print a message and stop khidki.
@@ -67,6 +71,7 @@ fn main() {
             "wake" => memory::wake(arg(3)),
             _ => memory::four_pages(has(&args, "--kernel")),
         },
+        "nbd" => nbd::serve(args.iter().position(|a| a == "--cow").map(|i| arg(i + 1))),
         _ => fail(USAGE.trim_end()),
     };
     if let Err(e) = result {
