@@ -9,6 +9,8 @@ mod dice;
 mod gate;
 mod keys;
 mod net;
+mod race;
+mod referee;
 mod sys;
 
 const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
@@ -19,6 +21,10 @@ const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
   khidki dice             a device /dev/dice that rolls a die (needs root)
   khidki upper            a device /dev/upper that answers in capitals (needs root)
   khidki gate FOLDER      ask khidki before any file in FOLDER opens; *.key is refused (needs root)
+  khidki referee COMMAND  run COMMAND; its file opens and removals need khidki's yes
+      --continue          let allowed calls go on as they are (the unsafe way)
+      --quiet             no line for each call
+  khidki race             a program that changes a path while it is being checked
 ";
 
 /// Print a message and stop khidki.
@@ -32,6 +38,13 @@ fn has(args: &[String], flag: &str) -> bool {
     args.iter().any(|a| a == flag)
 }
 
+/// The command to run: every argument after the window's name that is not
+/// one of khidki's own flags.
+fn command(args: &[String]) -> Vec<String> {
+    let first = args.iter().skip(2).position(|a| !a.starts_with("--")).map_or(args.len(), |i| i + 2);
+    args[first..].to_vec()
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -42,6 +55,8 @@ fn main() {
         "dice" => dice::serve(&mut dice::Dice::new()),
         "upper" => dice::serve(&mut dice::Upper::default()),
         "gate" => gate::gate(arg(2)),
+        "referee" => referee::run(&command(&args), has(&args, "--continue"), has(&args, "--quiet")),
+        "race" => race::race(),
         _ => fail(USAGE.trim_end()),
     };
     if let Err(e) = result {

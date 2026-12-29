@@ -30,6 +30,9 @@ Chapter 4
 Chapter 5
   gate      khidki refuses every open of a .key file, even root's
   stuck     a gatekeeper that is killed: the kernel stops waiting for it
+Chapter 6
+  referee   a command under the referee: ~/agent yes, the rest of ~ no
+  race      a path changed after the check: let it continue, or open it ourselves
 END
 }
 

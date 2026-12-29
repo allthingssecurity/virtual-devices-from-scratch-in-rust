@@ -12,6 +12,17 @@ unsafe extern "C" {
     pub fn fanotify_init(flags: u32, event_f_flags: u32) -> i32;
     /// fanotify_mark(group, flags, which events, folder fd, path): watch a path.
     pub fn fanotify_mark(fd: i32, flags: u32, mask: u64, dirfd: i32, path: *const u8) -> i32;
+    /// syscall(number, arguments...): any system call, by its number, for the
+    /// calls glibc has no function for.
+    pub fn syscall(number: i64, ...) -> i64;
+    /// prctl(option, ...): settings of this process, such as "no new privileges".
+    pub fn prctl(option: i32, ...) -> i32;
+    /// open(path, flags, mode): open a file, with the flags exactly as given.
+    /// (c_char is i8 on x86_64 and u8 on aarch64; std declares open too.)
+    pub fn open(path: *const std::ffi::c_char, flags: i32, ...) -> i32;
+    /// unlinkat(folder fd, path, flags): remove a name (a file, or with
+    /// AT_REMOVEDIR an empty folder).
+    pub fn unlinkat(dirfd: i32, path: *const u8, flags: i32) -> i32;
 }
 
 /// A C function's answer as a Rust result: a negative number means
@@ -34,4 +45,12 @@ pub fn get<const N: usize>(b: &[u8], at: usize) -> [u8; N] {
 /// Write `bytes` into `b` at position `at`: `put(&mut b, 4, 7u32.to_ne_bytes())`.
 pub fn put<const N: usize>(b: &mut [u8], at: usize, bytes: [u8; N]) {
     b[at..at + N].copy_from_slice(&bytes);
+}
+
+/// A path as C wants it: the bytes, then a zero byte at the end.
+pub fn c_path(path: &std::path::Path) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut v = path.as_os_str().as_bytes().to_vec();
+    v.push(0);
+    v
 }
