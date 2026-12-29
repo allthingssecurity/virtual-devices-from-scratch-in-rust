@@ -1,0 +1,8 @@
+[package]
+name = "khidki"
+version = "0.1.0"
+edition = "2024"
+description = "Windows where the Linux kernel hands a job to an ordinary program"
+
+# No dependencies: only Rust's standard library.
+[dependencies]

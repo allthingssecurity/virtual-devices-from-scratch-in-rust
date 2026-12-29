@@ -2,6 +2,9 @@
 # ./run               list the demos so far
 # ./run NAME          run one demo: a few commands, each shown as `$ command`
 #                     with what it printed, and khidki's lines where it matters
+# ./run time NAME     the same, and how long each command took
+# ./run shell         a shell in the lab, in your home folder (for a second terminal)
+# ./run clean         take away what a khidki that crashed left behind
 # ./run setup         install what the lab needs (packages and Rust)
 #
 # On Linux everything runs here. On a Mac, ./run passes the command to the
@@ -15,6 +18,9 @@ demos() {
 Chapter 1
   devices   device files and their two numbers; /dev/null and /dev/zero
   calls     the system calls of one cat, and the ioctl behind stty size
+Chapter 2
+  keys      khidki types hello on a keyboard it made; khidki listen reads it
+  evtest    evtest, a program that is not ours, reads khidki's keyboard
 END
 }
 
@@ -49,20 +55,72 @@ export TZ=UTC LC_ALL=C.UTF-8   # the same dates and messages on every machine
 CODE=$PWD
 WORK="$HOME/.cache/khidki"     # khidki's printout goes here while a demo runs
 mkdir -p "$WORK"
+# Build into a folder of our own: on a Mac the code folder is read-only here.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$WORK/target-$(echo "$CODE" | cksum | cut -d' ' -f1)}"
+BIN="$CARGO_TARGET_DIR/release"
 
 if [ "$1" = setup ]; then
     exec bash lab/setup.sh
 fi
+if [ "$1" = lint ]; then
+    # For the book's checks: clippy (warnings are errors), then a build.
+    nice cargo clippy --release --quiet -j 2 -- -D warnings && nice cargo build --release --quiet -j 2
+    exit
+fi
+if ! command -v cargo >/dev/null && [ -f Cargo.toml ]; then
+    echo "Rust is not installed in the lab yet. Run: ./run setup"
+    exit 1
+fi
 
+# Build khidki quietly, gently.
+build() {
+    if ! nice cargo build --release --quiet -j 2; then
+        echo "khidki does not build: see the messages above."
+        exit 1
+    fi
+}
+
+# Is something mounted at $1? Reads the kernel's list of mounts.
+mounted() {
+    awk -v m="$1" '$5 == m { found = 1 } END { exit !found }' /proc/self/mountinfo
+}
+
+# Take away everything a demo or a crashed khidki can leave behind.
+clean_up() {
+    sudo -n pkill -x khidki 2>/dev/null || true
+    sudo -n pkill -x evtest 2>/dev/null || true
+    for _ in $(seq 50); do pgrep -x khidki >/dev/null || break; sleep 0.1; done
+    sudo -n pkill -KILL -x khidki 2>/dev/null || true
+    return 0
+}
+
+if [ "$1" = clean ]; then
+    clean_up
+    echo "clean: nothing of khidki's is left behind."
+    exit 0
+fi
+if [ "$1" = shell ]; then
+    [ -f Cargo.toml ] && build
+    echo "A shell in the lab, in your home folder. Type exit to leave it."
+    cd "$HOME"
+    PATH="$BIN:$PATH" exec bash -l
+fi
+
+TIME=""
+if [ "$1" = time ]; then TIME=1; shift; fi
 demo=$1
 if ! demos | grep -q "^  $demo "; then
     echo "There is no demo called '$demo'. These are the demos:"
     demos
     exit 1
 fi
+[ -f Cargo.toml ] && build
 
 # ---- What the demos use ----
+export PATH="$BIN:$PATH" # khidki, by name
 # sudo keeps this PATH, so that `sudo khidki` finds khidki too.
+sudo() { command sudo env "PATH=$PATH" "$@"; }
+export -f sudo
 LOG="$WORK/log"   # khidki's printout
 SEEN=0            # how many bytes of it are already shown
 STARTED=()        # khidki programs running in the background: "pid sudo"
@@ -94,6 +152,10 @@ show() {
     echo "\$ $*" | tidy
     local t0=$EPOCHREALTIME
     bash -c "$*" 2>&1 | tidy || true
+    if [ -n "$TIME" ]; then
+        local us=$((${EPOCHREALTIME/./} - ${t0/./}))
+        printf '(%d.%03d s)\n' $((us / 1000000)) $((us / 1000 % 1000))
+    fi
     news
 }
 
@@ -108,6 +170,73 @@ quietly() {
 say() {
     echo "# $*"
 }
+
+# Start khidki in the background: `start [sudo] khidki WINDOW ...`. Its
+# printout goes to $LOG, shown after each command; start returns when
+# khidki says READY (or has stopped).
+start() {
+    local sudo=""
+    if [ "$1" = sudo ]; then sudo=sudo; shift; fi
+    echo "\$ ${sudo:+sudo }$* &" | tidy
+    command $sudo "$BIN/$1" "${@:2}" >> "$LOG" 2>&1 &
+    local pid=$!
+    disown # no "Killed" message from bash if khidki is killed
+    STARTED+=("$pid $sudo")
+    for _ in $(seq 100); do
+        tail -c +$((SEEN + 1)) "$LOG" | grep -q READY && break
+        [ -d /proc/$pid ] || break
+        sleep 0.05
+    done
+    news
+}
+
+# Stop the khidki started last, as Ctrl-C does, and show its last lines.
+stop() {
+    [ ${#STARTED[@]} -gt 0 ] || return 0
+    local last=${STARTED[-1]}
+    unset 'STARTED[-1]'
+    local pid=${last%% *} sudo=${last#* }
+    if [ -d /proc/$pid ]; then $sudo kill -TERM $pid 2>/dev/null || true; fi
+    for _ in $(seq 250); do
+        [ -d /proc/$pid ] || break
+        sleep 0.02
+    done
+    if [ -d /proc/$pid ]; then
+        echo "./run: khidki did not stop within 5 seconds; killing it"
+        $sudo kill -KILL $pid
+    fi
+    news
+}
+
+# Wait until khidki prints a line with $1 in it (at most 10 s), then show
+# its news: for lines that come a moment after a command.
+wait_for() {
+    for _ in $(seq 200); do
+        tail -c +$((SEEN + 1)) "$LOG" | grep -q -- "$1" && break
+        sleep 0.05
+    done
+    news
+}
+
+# Wait until khidki started last has stopped by itself (at most 10 s).
+wait_end() {
+    [ ${#STARTED[@]} -gt 0 ] || return 0
+    local pid=${STARTED[-1]%% *}
+    for _ in $(seq 200); do
+        [ -d /proc/$pid ] || break
+        sleep 0.05
+    done
+    stop
+}
+
+# If a demo goes wrong, or you press Ctrl-C, take everything away anyway.
+# A demo can add its own `tidy_up` function; it runs first.
+finish() {
+    trap - EXIT
+    if declare -F tidy_up >/dev/null; then tidy_up >/dev/null 2>&1 || true; fi
+    while [ ${#STARTED[@]} -gt 0 ]; do stop >/dev/null 2>&1 || break; done
+}
+trap finish EXIT
 
 : > "$LOG"
 cd "$HOME"
