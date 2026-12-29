@@ -5,6 +5,7 @@
 //!   khidki WINDOW [ARGUMENTS]
 //!
 //! Standard library only; the few C functions it needs are in sys.rs.
+mod dice;
 mod keys;
 mod net;
 mod sys;
@@ -14,6 +15,8 @@ const USAGE: &str = "usage: khidki WINDOW [ARGUMENTS]
   khidki listen           print what the khidki keyboard sends (needs root)
   khidki net CARD         a computer at 10.0.0.2 behind the network card CARD
       --chatter           also print the packets that are not for 10.0.0.2
+  khidki dice             a device /dev/dice that rolls a die (needs root)
+  khidki upper            a device /dev/upper that answers in capitals (needs root)
 ";
 
 /// Print a message and stop khidki.
@@ -34,6 +37,8 @@ fn main() {
         "keys" => keys::keys(if arg(2).is_empty() { "hello" } else { arg(2) }),
         "listen" => keys::listen(),
         "net" => net::net(arg(2), has(&args, "--chatter")),
+        "dice" => dice::serve(&mut dice::Dice::new()),
+        "upper" => dice::serve(&mut dice::Upper::default()),
         _ => fail(USAGE.trim_end()),
     };
     if let Err(e) = result {
